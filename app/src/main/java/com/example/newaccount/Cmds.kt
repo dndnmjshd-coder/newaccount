@@ -47,6 +47,38 @@ fun restoreCmd() = """
     echo STEP_OK
 """.trimIndent()
 
+fun updSaveCmd() = """
+    [ -d "$D/$PKG" ] || { echo "مجلد اللعبة غير موجود"; exit 1; }
+    [ ! -e "$D/${PKG}_upd" ] || { echo "المجلد _upd موجود من قبل"; exit 1; }
+    am force-stop $PKG
+    mv "$D/$PKG" "$D/${PKG}_upd" || exit 1
+    echo STEP_OK
+""".trimIndent()
+
+fun updMergeCmd() = """
+    [ -d "$D/${PKG}_upd" ] || { echo "ما في ملفات محفوظة (_upd)"; exit 1; }
+    [ -d "$D/$PKG" ] || { echo "ثبّت اللعبة وافتحها مرة وحدة وسكّرها، وبعدين ارجع واضغط الزر 2"; exit 1; }
+    am force-stop $PKG
+    ERR=0
+    merge() {
+        for f in "§1"/* "§1"/.[!.]*; do
+            [ -e "§f" ] || continue
+            n="§{f##*/}"
+            if [ -d "§f" ] && [ -d "§2/§n" ]; then
+                merge "§f" "§2/§n"
+            else
+                rm -rf "§2/§n"
+                mv "§f" "§2/§n" || ERR=1
+            fi
+        done
+    }
+    merge "$D/${PKG}_upd" "$D/$PKG"
+    [ "§ERR" = 0 ] || { echo "فشل نقل بعض الملفات، ما انحذف شي من المحفوظ"; exit 1; }
+    rm -rf "$D/${PKG}_upd"
+    echo STEP_OK
+    ls -ldn "$D/$PKG"
+""".trimIndent().replace('§', '$')
+
 fun execShizuku(cmd: String): String = try {
     val m = Shizuku::class.java.getDeclaredMethod(
         "newProcess",
