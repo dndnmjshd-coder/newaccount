@@ -40,6 +40,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnBackup: Button
     private lateinit var btnRestore: Button
     private lateinit var btnMenuBack: Button
+    private lateinit var btnUpd: Button
+    private lateinit var updGroup: LinearLayout
+    private lateinit var btnU1: Button
+    private lateinit var btnU2: Button
+    private lateinit var btnUBack: Button
     private lateinit var btn1: Button
     private lateinit var btn2: Button
     private lateinit var btn3: Button
@@ -155,6 +160,9 @@ class MainActivity : AppCompatActivity() {
         btnNew = fancyButton("حساب جديد (خطوة خطوة)").apply {
             setOnClickListener { show(stepsGroup); refreshSteps() }
         }
+        btnUpd = fancyButton("تحديث اللعبة (حفظ الملفات)").apply {
+            setOnClickListener { show(updGroup); refreshUpd() }
+        }
         btnBackup = fancyButton("نسخة احتياطية").apply {
             setOnClickListener {
                 confirm("ينسخ مجلد اللعبة (حوالي 4 جيجا) إلى:\n$BACKUP\nويستبدل النسخة القديمة إن وجدت. ياخذ كم دقيقة. تكمل؟") {
@@ -174,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         }
         menuGroup = newGroup().apply {
             addView(btnNew, btnParams())
+            addView(btnUpd, btnParams())
             addView(btnBackup, btnParams())
             addView(btnRestore, btnParams())
             addView(btnMenuBack, btnParams())
@@ -198,6 +207,28 @@ class MainActivity : AppCompatActivity() {
             addView(btn2, btnParams())
             addView(btn3, btnParams())
             addView(btnStepsBack, btnParams())
+        }
+
+        btnU1 = fancyButton("1) حفظ ملفات اللعبة").apply {
+            setOnClickListener {
+                runStep(updSaveCmd(), "جاري حفظ الملفات...", this, btnU2,
+                    "تم الحفظ. الحين احذف اللعبة، ثبّت النسخة المعدّلة، وافتحها مرة وحدة وسكّرها، وارجع هنا واضغط الزر 2.")
+            }
+        }
+        btnU2 = fancyButton("2) إرجاع الملفات بعد التثبيت").apply {
+            visibility = View.GONE
+            setOnClickListener {
+                runStep(updMergeCmd(), "جاري إرجاع الملفات...", this, null,
+                    "خلصت. افتح اللعبة وشوف إذا اشتغلت بدون تحميل.")
+            }
+        }
+        btnUBack = fancyButton("رجوع", true).apply {
+            setOnClickListener { goMenu() }
+        }
+        updGroup = newGroup().apply {
+            addView(btnU1, btnParams())
+            addView(btnU2, btnParams())
+            addView(btnUBack, btnParams())
         }
 
         val bg = ImageView(this).apply {
@@ -232,12 +263,13 @@ class MainActivity : AppCompatActivity() {
             addView(modeGroup, fullWidth())
             addView(menuGroup, fullWidth())
             addView(stepsGroup, fullWidth())
+            addView(updGroup, fullWidth())
             addView(credit, fullWidth().apply { topMargin = dp(10) })
         }
         haki = HakiView(this).apply {
             targets = {
                 val out = ArrayList<View>()
-                for (g in listOf(modeGroup, menuGroup, stepsGroup)) {
+                for (g in listOf(modeGroup, menuGroup, stepsGroup, updGroup)) {
                     for (i in 0 until g.childCount) out.add(g.getChildAt(i))
                 }
                 out
@@ -275,6 +307,7 @@ class MainActivity : AppCompatActivity() {
         modeGroup.visibility = View.GONE
         menuGroup.visibility = View.GONE
         stepsGroup.visibility = View.GONE
+        updGroup.visibility = View.GONE
         g.visibility = View.VISIBLE
     }
 
@@ -318,6 +351,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setMenuEnabled(on: Boolean) {
         enable(btnNew, on)
+        enable(btnUpd, on)
         enable(btnBackup, on)
         enable(btnRestore, on)
         enable(btnMenuBack, on)
@@ -376,19 +410,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshUpd() {
+        btnU1.visibility = View.VISIBLE
+        enable(btnU1, true)
+        btnU2.visibility = View.GONE
+        log.text = "اضغط الزر 1 لحفظ ملفات اللعبة"
+        thread {
+            val out = exec("[ -e \"$D/${PKG}_upd\" ] && echo SAVED")
+            runOnUiThread {
+                if (out.contains("SAVED")) {
+                    btnU1.visibility = View.GONE
+                    btnU2.visibility = View.VISIBLE
+                    enable(btnU2, true)
+                    log.text = "الملفات محفوظة من قبل. ثبّت اللعبة المعدّلة وافتحها مرة وسكّرها، وبعدها اضغط الزر 2."
+                }
+            }
+        }
+    }
+
     private fun runStep(cmd: String, busy: String, button: Button, next: Button?, done: String) {
         enable(button, false)
         enable(btnStepsBack, false)
+        enable(btnUBack, false)
         log.text = busy
         thread {
             val out = exec(cmd)
             runOnUiThread {
                 enable(btnStepsBack, true)
+                enable(btnUBack, true)
                 if (out.contains("STEP_OK")) {
                     button.visibility = View.GONE
                     if (next != null) { next.visibility = View.VISIBLE; enable(next, true) }
                     else goMenu()
-                    log.text = done
+                    val extra = out.substringAfter("STEP_OK").trim()
+                    log.text = if (extra.isEmpty()) done else "$done\n$extra"
                 } else {
                     enable(button, true)
                     log.text = "فشلت الخطوة:\n${out.ifBlank { "بدون تفاصيل" }}"
