@@ -55,29 +55,28 @@ fun updSaveCmd() = """
     echo STEP_OK
 """.trimIndent()
 
-fun updMergeCmd() = """
-    [ -d "$D/${PKG}_upd" ] || { echo "ما في ملفات محفوظة (_upd)"; exit 1; }
-    [ -d "$D/$PKG" ] || { echo "ثبّت اللعبة وافتحها مرة وحدة وسكّرها، وبعدين ارجع واضغط الزر 2"; exit 1; }
-    am force-stop $PKG
-    ERR=0
-    merge() {
-        for f in "§1"/* "§1"/.[!.]*; do
-            [ -e "§f" ] || continue
-            n="§{f##*/}"
-            if [ -d "§f" ] && [ -d "§2/§n" ]; then
-                merge "§f" "§2/§n"
-            else
-                rm -rf "§2/§n"
-                mv "§f" "§2/§n" || ERR=1
-            fi
+fun updMergeCmd(): String {
+    val ab = "$D/${PKG}_upd/files/AssetBundle"
+    val nb = "$D/$PKG/files/AssetBundle"
+    return """
+        [ -d "$ab" ] || { echo "ما لقيت المجلد المحفوظ: $ab"; exit 1; }
+        [ -d "$D/$PKG" ] || { echo "ثبّت اللعبة وافتحها مرة وحدة وسكّرها، وبعدين ارجع واضغط الزر 2"; exit 1; }
+        am force-stop $PKG
+        mkdir -p "$nb" || { echo "ما قدرت أنشئ المجلد: $nb"; exit 1; }
+        ERR=0
+        for e in "$ab"/* "$ab"/.[!.]*; do
+            [ -e "§e" ] || continue
+            n="§{e##*/}"
+            rm -rf "$nb/§n"
+            mv "§e" "$nb/§n" || { cp -a "§e" "$nb/§n" && rm -rf "§e"; } || ERR=1
         done
-    }
-    merge "$D/${PKG}_upd" "$D/$PKG"
-    [ "§ERR" = 0 ] || { echo "فشل نقل بعض الملفات، ما انحذف شي من المحفوظ"; exit 1; }
-    rm -rf "$D/${PKG}_upd"
-    echo STEP_OK
-    ls -ldn "$D/$PKG"
-""".trimIndent().replace('§', '$')
+        [ "§ERR" = 0 ] || { echo "فشل النقل. معلومات للفحص:"; ls -ldn "$D/$PKG" "$D/$PKG/files" "$nb"; exit 1; }
+        rm -rf "$D/${PKG}_upd"
+        echo STEP_OK
+        ls -ldn "$nb"
+        ls "$nb" | head -5
+    """.trimIndent().replace('§', '$')
+}
 
 fun execShizuku(cmd: String): String = try {
     val m = Shizuku::class.java.getDeclaredMethod(
