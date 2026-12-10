@@ -218,8 +218,8 @@ class MainActivity : AppCompatActivity() {
         btnU2 = fancyButton("2) إرجاع الملفات بعد التثبيت").apply {
             visibility = View.GONE
             setOnClickListener {
-                runStep(updMergeCmd(), "جاري إرجاع الملفات...", this, null,
-                    "خلصت. افتح اللعبة وشوف إذا اشتغلت بدون تحميل.")
+                runStep(updMergeCmd(), "جاري نقل ملفات الموارد...", this, null,
+                    "خلصت. افتح اللعبة وشوف إذا اشتغلت بدون تحميل.", "$D/$PKG/files/AssetBundle/assets")
             }
         }
         btnUBack = fancyButton("رجوع", true).apply {
@@ -428,13 +428,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun runStep(cmd: String, busy: String, button: Button, next: Button?, done: String) {
+    private fun runStep(cmd: String, busy: String, button: Button, next: Button?, done: String, pollPath: String? = null) {
         enable(button, false)
         enable(btnStepsBack, false)
         enable(btnUBack, false)
         log.text = busy
+        if (pollPath != null) startPoll(pollPath, busy)
         thread {
             val out = exec(cmd)
+            polling = false
             runOnUiThread {
                 enable(btnStepsBack, true)
                 enable(btnUBack, true)
